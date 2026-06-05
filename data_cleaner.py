@@ -129,12 +129,20 @@ def natural_name_sort_value(name: str) -> str:
     return re.sub(r"\d+", lambda m: f"{int(m.group()):012d}", s)
 
 
+def device_name_sort_value(name: str) -> str:
+    """Sort by the device name inside parentheses when a channel label includes one."""
+    s = str(name).strip()
+    m = re.search(r"^single-channel\s+\d+\s+\((.+)\)\s*$", s, flags=re.IGNORECASE)
+    device_name = m.group(1) if m else s
+    return natural_name_sort_value(device_name)
+
+
 def sort_by_name(df: pd.DataFrame) -> pd.DataFrame:
     if DEVICE_KEY_COLUMN not in df.columns:
         raise ValueError(f"Cannot find {DEVICE_KEY_COLUMN} column for sorting.")
     sort_key_col = "_Name_Sort_Key"
     sorted_df = df.copy()
-    sorted_df[sort_key_col] = sorted_df[DEVICE_KEY_COLUMN].apply(natural_name_sort_value)
+    sorted_df[sort_key_col] = sorted_df[DEVICE_KEY_COLUMN].apply(device_name_sort_value)
     sorted_df = sorted_df.sort_values(
         by=[sort_key_col, "Original_No"],
         kind="stable",
@@ -219,7 +227,7 @@ def clean_for_jv(jv_raw: pd.DataFrame, basic_raw: pd.DataFrame) -> Tuple[
     df["Duplicate_Count"] = df.groupby(DEVICE_KEY_COLUMN)[DEVICE_KEY_COLUMN].transform("count")
     df["Selection_Mode"] = "jv_best_pce_per_name"
 
-    selected = df[df["Selected"]].sort_values("Original_No").copy()
+    selected = sort_by_name(df[df["Selected"]])
     selected.insert(1, "Clean_No", range(1, len(selected) + 1))
 
     selected_original_nos = selected["Original_No"].astype(int).tolist()
@@ -302,7 +310,7 @@ def run_iv_cleaning(input_all_file: str, input_iv_file: str, output_dir: str) ->
                 break
 
 
-    basic_filtered = basic_raw[basic_raw["Device_Name"].isin(iv_names)].copy()
+    basic_filtered = sort_by_name(basic_raw[basic_raw["Device_Name"].isin(iv_names)])
     basic_filtered["Clean_No"] = range(1, len(basic_filtered) + 1)
     print(f"  basic matched {len(basic_filtered)} records")
 
@@ -394,12 +402,15 @@ def find_eqe_txt_files(eqe_dir: str) -> List[str]:
         raise NotADirectoryError(f"EQE path is not a directory: {eqe_dir}")
     files = [
         os.path.join(eqe_dir, name)
-        for name in sorted(os.listdir(eqe_dir))
+        for name in os.listdir(eqe_dir)
         if name.lower().endswith(".txt") and not name.startswith(".")
     ]
     if not files:
         raise FileNotFoundError(f"No txt files in EQE folder: {eqe_dir}")
-    return files
+    return sorted(
+        files,
+        key=lambda path: natural_name_sort_value(os.path.splitext(os.path.basename(path))[0])
+    )
 
 
 def run_eqe_cleaning(input_dir: str, output_dir: str) -> None:

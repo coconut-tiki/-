@@ -57,7 +57,7 @@ COLOR_FILE = r"C:\perovskite solar cells\COLOR\fishcolors.csv"
 # ---- J-V curve plot config ----
 JV_CHANNELS = None        # None = all channels; or [1,2,3,...]
 # None = auto-extract from Name (e.g. single-channel 5 (2.CH_Ref(1)) -> 2)
-JV_LABELS = ["target4000r", "DMF:NMP=3:1/4000r", "target5500r","DMF:NMP=3:1/5000r", ]
+JV_LABELS = ["target4000r", "target5500r", "DMF:NMP=3:1/4000r","DMF:NMP=3:1/5000r", ]
 #JV_CHANNELS = [1, 2, 3, 4, 6, 8, 9, 10]  # manual channel example
 #JV_LABELS = ["A", "B", "C", "D", "E", "F", "G", "H"]
 JV_XMIN, JV_XMAX = 0, 1.4
@@ -74,11 +74,11 @@ JV_FIG_WIDTH, JV_FIG_HEIGHT = 6.5, 5.5
 # Manual grouping: merge multiple Big_Substrate_ID into one column
 BOX_GROUPS = {
     "target4000": ["1", "2", "3",],
-    "3:1/4000":  ["4", "5", "6"],
-    "target5500":  ["7", "8", "9"],
+    "target5500":  ["4", "5", "6"],
+    "3:1/4000":  ["7", "8", "9"],
     "3:1/5000":   ["10", "11", "12"],
 }
-BOX_GROUP_ORDER = ["target4000", "3:1/4000",  "target5500",  "3:1/5000"]
+BOX_GROUP_ORDER = ["target4000",  "target5500", "3:1/4000",  "3:1/5000"]
 BOX_XLABELS = None  # None = use group name
 
 # Each param: (col_name, ylabel, ytick_step, filename_prefix, ymin, ymax)
@@ -97,7 +97,7 @@ BOX_PARAMS = [
 
 # ---- EQE curve plot config ----
 EQE_CHANNELS = [1,3,4,5]   # None = all channels; or [1,2,3,...]
-EQE_LABELS = {1:"3:1/5000",3:"target4000",4:"3:1/4000",5:"target5500"}       # {channel_no: legend_name}, e.g. {1: "Control", 2: "Target"}
+EQE_LABELS = {1:"target4000",3:"target5500",4:"3:1/4000",5:"3:1/5000"}       # {channel_no: legend_name}, e.g. {1: "Control", 2: "Target"}
 EQE_COLORS = {}       # {channel_no: "#hex"}, e.g. {1: "#1f77b4"}
 EQE_LINE_WIDTH = 2.0
 EQE_LINE_STYLE = "-"
