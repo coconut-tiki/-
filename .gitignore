@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+
+# Generated or local analysis outputs
+data/
+box-figure/
+eqe-figure/
+jv-figure/
+COLOR/
+__MACOSX/
+
+# Local scratch files
+_*.py
