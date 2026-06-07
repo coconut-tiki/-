@@ -45,6 +45,15 @@ OUTPUT_EQE_DIR = os.path.join(OUTPUT_ROOT, f"EQE{DATE}")
 
 DEVICE_KEY_COLUMN = "Name"
 PCE_CANDIDATES = ["PCE (%)", "Efficiency (%)"]
+BOX_OUTPUT_COLUMNS = [
+    "Name",
+    "Voc (V)",
+    "Jsc (mA/cm^2)",
+    "FF (%)",
+    "PCE (%)",
+    "Rs (ohm)",
+    "Rsh (ohm)",
+]
 
 
 # ============================================================
@@ -150,6 +159,13 @@ def sort_by_name(df: pd.DataFrame) -> pd.DataFrame:
     return sorted_df.reset_index(drop=True)
 
 
+def select_box_output_columns(df: pd.DataFrame) -> pd.DataFrame:
+    missing = [col for col in BOX_OUTPUT_COLUMNS if col not in df.columns]
+    if missing:
+        raise ValueError(f"Box output is missing required columns: {missing}")
+    return df[BOX_OUTPUT_COLUMNS].copy()
+
+
 def read_all_csv(input_file: str) -> Tuple[pd.DataFrame, pd.DataFrame]:
 
     lines = read_text_lines(input_file)
@@ -250,8 +266,8 @@ def clean_for_box(jv_raw: pd.DataFrame, basic_raw: pd.DataFrame) -> Tuple[
     selected_original_nos = selected["Original_No"].astype(int).tolist()
     jv_clean = build_clean_jv(jv_raw, selected_original_nos)
 
-    report = selected.copy()
-    return jv_clean, selected, report
+    box_output = select_box_output_columns(selected)
+    return jv_clean, box_output, box_output.copy()
 
 
 def run_iv_cleaning(input_all_file: str, input_iv_file: str, output_dir: str) -> None:
@@ -287,7 +303,8 @@ def run_iv_cleaning(input_all_file: str, input_iv_file: str, output_dir: str) ->
 
     box_dir = os.path.join(output_dir, "box")
     os.makedirs(box_dir, exist_ok=True)
-    basic_clean_box.to_csv(os.path.join(box_dir, f"{clean_base_name}.csv"), index=False)
+    box_output = select_box_output_columns(basic_clean_box)
+    box_output.to_csv(os.path.join(box_dir, f"{clean_base_name}.csv"), index=False)
 
     print(f"\n[2/2] JV clean: {os.path.basename(input_iv_file)} -> {os.path.splitext(os.path.basename(input_iv_file))[0].replace("-", "-clean-")}.csv")
     iv_lines = read_text_lines(input_iv_file)
