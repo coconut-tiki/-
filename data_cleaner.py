@@ -28,7 +28,7 @@ import pandas as pd
 # ============================================================
 
 # ============================================================
-DATE = "6.5"               # Experiment date, format "M.DD" or "MM.DD"
+DATE = "6.9"               # Experiment date, format "M.DD" or "MM.DD"
 # ============================================================
 
 
@@ -164,6 +164,13 @@ def select_box_output_columns(df: pd.DataFrame) -> pd.DataFrame:
     if missing:
         raise ValueError(f"Box output is missing required columns: {missing}")
     return df[BOX_OUTPUT_COLUMNS].copy()
+
+
+def print_jv_channel_summary(df: pd.DataFrame) -> None:
+    summary = df[["Clean_No", "Name"]].rename(columns={
+        "Clean_No": "JV_Channel",
+    })
+    print(summary.to_string(index=False))
 
 
 def read_all_csv(input_file: str) -> Tuple[pd.DataFrame, pd.DataFrame]:
@@ -339,6 +346,7 @@ def run_iv_cleaning(input_all_file: str, input_iv_file: str, output_dir: str) ->
     jv_clean_path = os.path.join(output_dir, f"{iv_base_name.replace("-", "-clean-")}.csv")
     jv_clean.to_csv(jv_clean_path, index=False, header=False)
     print(f"  JV output: {len(basic_filtered)}")
+    print_jv_channel_summary(basic_filtered)
 
 
     print(f"  Box output:  {os.path.join(box_dir, f'{clean_base_name}.csv')}")

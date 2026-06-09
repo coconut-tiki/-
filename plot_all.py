@@ -36,7 +36,7 @@ from matplotlib.font_manager import fontManager
 # ============================================================
 # ★ 只需改这里 ★
 # ============================================================
-DATE = "6.5"
+DATE = "6.9"
 # ============================================================
 
 # ---- 自动推导路径 ----
@@ -57,7 +57,7 @@ COLOR_FILE = r"C:\perovskite solar cells\COLOR\fishcolors.csv"
 # ---- J-V curve plot config ----
 JV_CHANNELS = None        # None = all channels; or [1,2,3,...]
 # None = auto-extract from Name (e.g. single-channel 5 (2.CH_Ref(1)) -> 2)
-JV_LABELS = ["target4000r", "target5500r", "DMF:NMP=3:1/4000r","DMF:NMP=3:1/5000r", ]
+JV_LABELS = ["target6.5", "7.5", "8.5","5.5","DMA6.5","6.8:1+25DMSO" ]
 #JV_CHANNELS = [1, 2, 3, 4, 6, 8, 9, 10]  # manual channel example
 #JV_LABELS = ["A", "B", "C", "D", "E", "F", "G", "H"]
 JV_XMIN, JV_XMAX = 0, 1.4
@@ -73,31 +73,35 @@ JV_FIG_WIDTH, JV_FIG_HEIGHT = 6.5, 5.5
 # ---- Box plot config ----
 # Manual grouping: merge multiple Big_Substrate_ID into one column
 BOX_GROUPS = {
-    "target4000": ["1", "2", "3",],
-    "target5500":  ["4", "5", "6"],
-    "3:1/4000":  ["7", "8", "9"],
-    "3:1/5000":   ["10", "11", "12"],
+    "target6.5": ["1", "2"],
+    "7.5":["3","4"],
+    "8.5":  ["5", "6"],
+    "5.5":  ["7", "8"],
+    "DMA6.5":["9","10"],
+    "6.8:1+25DMSO":   ["11", "12"],
 }
-BOX_GROUP_ORDER = ["target4000",  "target5500", "3:1/4000",  "3:1/5000"]
+BOX_GROUP_ORDER = ["target6.5", "7.5", "8.5","5.5","DMA6.5","6.8:1+25DMSO"]
 BOX_XLABELS = None  # None = use group name
 
 # Each param: (col_name, ylabel, ytick_step, filename_prefix, ymin, ymax)
 # ymin/ymax = None for auto-calculation
-BOX_COLORS = ["#E63946", "#1D3557", "#2A9D8F", "#8E44AD", "#E9C46A", "#264653"]
+# Colors correspond to BOX_GROUP_ORDER and stay consistent across all parameters.
+BOX_GROUP_COLORS = ["#E63946", "#3D7ED9", "#33C0B0", "#E599E8", "#E5BD59", "#8A5AE3"]
 BOX_PARAMS = [
     ("Voc (V)",       "Voc (V)",        0.01, "Voc",     1.12,   1.182),
-    ("PCE (%)",       "PCE (%)",        0.5,  "PCE",     22,    26.5),
     ("Jsc (mA/cm^2)", "Jsc (mA/cm²)",  0.2,  "Jsc",     24.5,  26),
-    ("FF (%)",        "FF (%)",         2,    "FF",      76,    86),
     ("Rs (ohm)",      "Rs (ohm)",       1,   "Rs",      18,    28),
+    ("FF (%)",        "FF (%)",         2,    "FF",      76,    86),
+    ("PCE (%)",       "PCE (%)",        0.5,  "PCE",     22,    26.5),
     ("Rsh (ohm)",     "Rsh (ohm)",      20000,"Rsh",     0,     100000),
+
 ]
 
 
 
 # ---- EQE curve plot config ----
-EQE_CHANNELS = [1,3,4,5]   # None = all channels; or [1,2,3,...]
-EQE_LABELS = {1:"target4000",3:"target5500",4:"3:1/4000",5:"3:1/5000"}       # {channel_no: legend_name}, e.g. {1: "Control", 2: "Target"}
+EQE_CHANNELS = [1,2,3,4,5,6]   # None = all channels; or [1,2,3,...]
+EQE_LABELS = {1:"target6.5+20DMSO", 2:"7.5", 3:"8.5",4:"5.5",5:"DMA6.5",6:"6.8:1+25DMSO"}       # {channel_no: legend_name}, e.g. {1: "Control", 2: "Target"}
 EQE_COLORS = {}       # {channel_no: "#hex"}, e.g. {1: "#1f77b4"}
 EQE_LINE_WIDTH = 2.0
 EQE_LINE_STYLE = "-"
@@ -328,7 +332,8 @@ def apply_grouping(df):
     return df, groups
 
 
-def plot_single_box(ax, df, col, ylabel, tick_step, color, groups, xlabels, ymin, ymax):
+def plot_single_box(ax, df, col, ylabel, tick_step, group_colors,
+                    groups, xlabels, ymin, ymax):
     """绘制单个参数的箱型图。"""
     data_list = []
     for g in groups:
@@ -344,7 +349,7 @@ def plot_single_box(ax, df, col, ylabel, tick_step, color, groups, xlabels, ymin
                     whiskerprops={"color": "black", "linewidth": 1.2},
                     capprops={"color": "black", "linewidth": 1.2})
 
-    for patch in bp["boxes"]:
+    for patch, color in zip(bp["boxes"], group_colors):
         patch.set_facecolor(color)
         patch.set_alpha(0.55)
 
@@ -352,7 +357,8 @@ def plot_single_box(ax, df, col, ylabel, tick_step, color, groups, xlabels, ymin
     for i, vals in enumerate(data_list):
         if len(vals):
             x_jitter = np.random.normal(positions[i], 0.08, len(vals))
-            ax.scatter(x_jitter, vals, color=color, s=5, zorder=3, alpha=1.0, edgecolors="none")
+            ax.scatter(x_jitter, vals, color=group_colors[i], s=5,
+                       zorder=3, alpha=1.0, edgecolors="none")
 
     ax.set_xticks(positions)
     if xlabels and len(xlabels) == len(groups):
@@ -391,6 +397,9 @@ def run_box_plot():
     df = load_box_data(BOX_INPUT)
     df, groups = apply_grouping(df)
     print(f"  数据量: {len(df)} 行, 分组: {groups}")
+    group_colors = BOX_GROUP_COLORS[:len(groups)]
+    if len(group_colors) < len(groups):
+        group_colors.extend(gen_colors(len(groups) - len(group_colors)))
 
     box_input_dir = os.path.dirname(BOX_INPUT)
     input_parent_dir = os.path.dirname(box_input_dir)
@@ -398,19 +407,18 @@ def run_box_plot():
     ts = datetime.now().strftime("%Y%m%d_%H%M")
 
     # 6 张单图
-    for idx, (col, ylabel, tick_step, prefix, ymin, ymax) in enumerate(BOX_PARAMS):
-        color = BOX_COLORS[idx]
+    for col, ylabel, tick_step, prefix, ymin, ymax in BOX_PARAMS:
         fig, ax = plt.subplots(figsize=(5.5, 4.5))
-        plot_single_box(ax, df, col, ylabel, tick_step, color, groups,
+        plot_single_box(ax, df, col, ylabel, tick_step, group_colors, groups,
                         BOX_XLABELS, ymin, ymax)
         plt.tight_layout()
         save_figure(fig, os.path.join(out_dir, f"{prefix}_all_plot_{ts}.jpg"))
 
     # 1 张合并图
-    fig, axes = plt.subplots(2, 3, figsize=(18, 12))
+    fig, axes = plt.subplots(2, 3, figsize=(22, 12))
     axes = axes.flatten()
     for idx, (col, ylabel, tick_step, prefix, ymin, ymax) in enumerate(BOX_PARAMS):
-        plot_single_box(axes[idx], df, col, ylabel, tick_step, BOX_COLORS[idx],
+        plot_single_box(axes[idx], df, col, ylabel, tick_step, group_colors,
                         groups, BOX_XLABELS, ymin, ymax)
     plt.tight_layout(pad=2)
     save_figure(fig, os.path.join(out_dir, f"all_combined_{ts}.jpg"))
