@@ -1,20 +1,27 @@
 # Perovskite Solar Cell Tools
 
-这个仓库用于管理钙钛矿太阳能电池数据清洗和绘图工具。
+Python scripts for cleaning and plotting solar-cell J–V, box-plot, and EQE data.
 
-## Version 1.0
+## Setup
 
-1.0 版本包含两个核心脚本：
+```bash
+python -m pip install -r requirements.txt
+```
 
-- `plot_all.py`: JV、BOX、EQE 等数据的综合绘图工作流。
-- `data_cleaner.py`: 太阳能电池实验数据清洗工作流。
+Place source measurements under `data/original-data/` using the folder layout expected by `data_cleaner.py`. The scripts use the `data/` directory beside the scripts, so the project can be moved between computers without editing an absolute path.
 
-## Version 2.0
+## Workflow
 
-2.0 版本修复了 JV 和 EQE 数据清洗时按 `name` 排序的问题，并同步调整绘图标签顺序。
+1. Set `DATE` in `data_cleaner.py` to the experiment folder date (`M.DD`).
+2. Run `python data_cleaner.py` to create cleaned JV, box, and EQE data under `data/clean-data/`.
+3. Set the same `DATE` in `plot_all.py`, then run `python plot_all.py` to create figures under `data/data-figure/`.
+4. Edit the optional channel labels, box groups, and axis settings in `plot_all.py` for each experiment.
 
-## Version 3.0
+`data/`, generated figures, and analysis outputs are excluded from version control. The reusable fish-color palette is included because `plot_all.py` can use it for consistent plot colors.
 
-3.0 版本增加了 JV 清洗后的通道与名称对应摘要，并完善了绘图分组、配色和实验配置。
+## Version 4.0
 
-其余本地分析输出目录和缓存文件已通过 `.gitignore` 排除。
+- Uses project-relative data paths instead of machine-specific absolute paths.
+- Keeps the J–V, box-plot, and EQE workflows in the two reusable scripts.
+- Adds the current plotting refinements for grouped box plots, consistent figure layout, and font fallback.
+- Keeps experiment-specific labels and datasets out of the shared code defaults.

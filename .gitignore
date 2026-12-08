@@ -1,13 +1,25 @@
+# Python and local environments
 __pycache__/
-*.pyc
+*.py[cod]
+.venv/
 
-# Generated or local analysis outputs
+# Experimental source data, cleaned data, and generated figures
 data/
+outputs/
 box-figure/
 eqe-figure/
 jv-figure/
-COLOR/
-__MACOSX/
 
-# Local scratch files
+# Local palettes, workbooks, and analysis artifacts
+*.xlsx
+*.xls
+*.pdf
+*.png
+*.jpg
+*.jpeg
+
+# Local operating-system and scratch files
+.DS_Store
+Icon?
+C:/
 _*.py

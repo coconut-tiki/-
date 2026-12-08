@@ -28,13 +28,14 @@ import pandas as pd
 # ============================================================
 
 # ============================================================
-DATE = "6.9"               # Experiment date, format "M.DD" or "MM.DD"
+DATE = "1.1"                 # Set the experiment date, format "M.DD" or "MM.DD"
 # ============================================================
 
 
 _mon, _day = (DATE.replace(".", " ").split() + ["", ""])[:2]
 DATE_NODOT = f"{int(_mon):02d}{int(_day):02d}"  # "5.29" -> "0529"
-DATA_ROOT = r"C:\perovskite solar cells\data"
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+DATA_ROOT = os.path.join(PROJECT_ROOT, "data")
 
 INPUT_IV_ALL_FILE = os.path.join(DATA_ROOT, "original-data", "I-V", f"IV{DATE}", f"{DATE_NODOT}-ALL.csv")
 INPUT_IV_JV_FILE = os.path.join(DATA_ROOT, "original-data", "I-V", f"IV{DATE}", f"{DATE_NODOT}-IV.csv")
@@ -278,9 +279,7 @@ def clean_for_box(jv_raw: pd.DataFrame, basic_raw: pd.DataFrame) -> Tuple[
 
 
 def run_iv_cleaning(input_all_file: str, input_iv_file: str, output_dir: str) -> None:
-    """Execute I-V cleaning."""
-    if not os.path.exists(input_iv_file):
-        raise FileNotFoundError(f"IV file not found: {input_iv_file}")
+    """Clean ALL basic parameters, then clean JV data when an IV file exists."""
 
     os.makedirs(output_dir, exist_ok=True)
 
@@ -298,7 +297,7 @@ def run_iv_cleaning(input_all_file: str, input_iv_file: str, output_dir: str) ->
     base_name = os.path.splitext(os.path.basename(input_all_file))[0]  # 0529-ALL
     clean_base_name = base_name.replace("-", "-clean-")  # 0529-clean-ALL
     # --- Box mode: ALL.csv -> box/all_basic_clean.csv ---
-    print(f"\n[1/2] Box clean: {os.path.basename(input_all_file)} -> box/{clean_base_name}.csv")
+    print(f"\n[1] Box clean: {os.path.basename(input_all_file)} -> box/{clean_base_name}.csv")
     basic_clean_box = sort_by_name(basic_raw)
     basic_clean_box.insert(1, "Clean_No", range(1, len(basic_clean_box) + 1))
     basic_clean_box["Selected"] = True
@@ -311,9 +310,16 @@ def run_iv_cleaning(input_all_file: str, input_iv_file: str, output_dir: str) ->
     box_dir = os.path.join(output_dir, "box")
     os.makedirs(box_dir, exist_ok=True)
     box_output = select_box_output_columns(basic_clean_box)
-    box_output.to_csv(os.path.join(box_dir, f"{clean_base_name}.csv"), index=False)
+    box_output_path = os.path.join(box_dir, f"{clean_base_name}.csv")
+    box_output.to_csv(box_output_path, index=False)
+    print(f"  Box output: {len(box_output)} rows")
+    print(f"  Saved: {box_output_path}")
 
-    print(f"\n[2/2] JV clean: {os.path.basename(input_iv_file)} -> {os.path.splitext(os.path.basename(input_iv_file))[0].replace("-", "-clean-")}.csv")
+    if not os.path.exists(input_iv_file):
+        print(f"\n[Warning] IV file not found; ALL box cleaning is complete, skipping JV cleaning: {input_iv_file}")
+        return
+
+    print(f"\n[2] JV clean: {os.path.basename(input_iv_file)} -> {os.path.splitext(os.path.basename(input_iv_file))[0].replace("-", "-clean-")}.csv")
     iv_lines = read_text_lines(input_iv_file)
     jv_raw_iv = pd.read_csv(StringIO("".join(iv_lines)), header=None)
 
@@ -347,9 +353,6 @@ def run_iv_cleaning(input_all_file: str, input_iv_file: str, output_dir: str) ->
     jv_clean.to_csv(jv_clean_path, index=False, header=False)
     print(f"  JV output: {len(basic_filtered)}")
     print_jv_channel_summary(basic_filtered)
-
-
-    print(f"  Box output:  {os.path.join(box_dir, f'{clean_base_name}.csv')}")
 
 # ============================================================
 
@@ -489,13 +492,10 @@ def main():
     print(f"  Output root: {OUTPUT_ROOT}")
 
     # I-V Cleaning
-    if os.path.exists(INPUT_IV_ALL_FILE) and os.path.exists(INPUT_IV_JV_FILE):
+    if os.path.exists(INPUT_IV_ALL_FILE):
         run_iv_cleaning(INPUT_IV_ALL_FILE, INPUT_IV_JV_FILE, OUTPUT_IV_DIR)
     else:
-        if not os.path.exists(INPUT_IV_ALL_FILE):
-            print(f"\n[Warning] ALL file not found, skipping: {INPUT_IV_ALL_FILE}")
-        if not os.path.exists(INPUT_IV_JV_FILE):
-            print(f"\n[Warning] IV file not found, skipping: {INPUT_IV_JV_FILE}")
+        print(f"\n[Warning] ALL file not found, skipping I-V cleaning: {INPUT_IV_ALL_FILE}")
 
     # EQE Cleaning
     if os.path.isdir(INPUT_EQE_DIR):

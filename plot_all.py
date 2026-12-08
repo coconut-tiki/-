@@ -14,7 +14,6 @@
 
 import os
 import re
-from datetime import datetime
 
 import numpy as np
 import pandas as pd
@@ -36,13 +35,14 @@ from matplotlib.font_manager import fontManager
 # ============================================================
 # ★ 只需改这里 ★
 # ============================================================
-DATE = "6.9"
+DATE = "1.1"
 # ============================================================
 
 # ---- 自动推导路径 ----
 _mon, _day = DATE.replace(".", " ").split()[:2]
 DATE_NODOT = f"{int(_mon):02d}{int(_day):02d}"
-DATA_ROOT = r"C:\perovskite solar cells\data"
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+DATA_ROOT = os.path.join(PROJECT_ROOT, "data")
 CLEAN_IV = os.path.join(DATA_ROOT, "clean-data", f"IV{DATE}")
 CLEAN_EQE = os.path.join(DATA_ROOT, "clean-data", f"EQE{DATE}")
 FIGURE = os.path.join(DATA_ROOT, "data-figure")
@@ -50,101 +50,134 @@ FIGURE = os.path.join(DATA_ROOT, "data-figure")
 JV_INPUT = os.path.join(CLEAN_IV, f"{DATE_NODOT}-clean-IV.csv")
 BOX_INPUT = os.path.join(CLEAN_IV, "box", f"{DATE_NODOT}-clean-ALL.csv")
 EQE_INPUT = os.path.join(CLEAN_EQE, "all_eqe.csv")
-COLOR_FILE = r"C:\perovskite solar cells\COLOR\fishcolors.csv"
+COLOR_FILE = os.path.join(PROJECT_ROOT, "COLOR", "fishcolors.csv")
 
 
 #标签配置  每次按需修改绘图标签
 # ---- J-V curve plot config ----
 JV_CHANNELS = None        # None = all channels; or [1,2,3,...]
 # None = auto-extract from Name (e.g. single-channel 5 (2.CH_Ref(1)) -> 2)
-JV_LABELS = ["target6.5", "7.5", "8.5","5.5","DMA6.5","6.8:1+25DMSO" ]
+JV_LABELS = []             # Optional legend names, e.g. ["Control", "Sample A"]
 #JV_CHANNELS = [1, 2, 3, 4, 6, 8, 9, 10]  # manual channel example
 #JV_LABELS = ["A", "B", "C", "D", "E", "F", "G", "H"]
 JV_XMIN, JV_XMAX = 0, 1.4
 JV_YMIN, JV_YMAX = -28, 0
 JV_XTICKS = [0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4]
 JV_YTICKS = [-28, -24, -20, -16, -12, -8, -4, 0]
-JV_LINE_WIDTH = 2.0
+JV_LINE_WIDTH = 3.0
 JV_LINE_STYLE = "-"
-JV_LEGEND_FONTSIZE = 15
-JV_FIG_WIDTH, JV_FIG_HEIGHT = 6.5, 5.5
+JV_LEGEND_FONTSIZE = 16
+# 所有单图使用相同画布、坐标框和留白；坐标框宽高比为 1.28:1。
+SINGLE_FIG_WIDTH = 5.5
+SINGLE_FIG_HEIGHT = SINGLE_FIG_WIDTH / 1.28
+FRAME_WIDTH_HEIGHT_RATIO = 1.28
+JV_FIG_WIDTH, JV_FIG_HEIGHT = SINGLE_FIG_WIDTH, SINGLE_FIG_HEIGHT
 
 
 # ---- Box plot config ----
 # Manual grouping: merge multiple Big_Substrate_ID into one column
-BOX_GROUPS = {
-    "target6.5": ["1", "2"],
-    "7.5":["3","4"],
-    "8.5":  ["5", "6"],
-    "5.5":  ["7", "8"],
-    "DMA6.5":["9","10"],
-    "6.8:1+25DMSO":   ["11", "12"],
-}
-BOX_GROUP_ORDER = ["target6.5", "7.5", "8.5","5.5","DMA6.5","6.8:1+25DMSO"]
+BOX_GROUPS = None          # None = group by substrate ID; otherwise map group names to IDs
+BOX_GROUP_ORDER = None
 BOX_XLABELS = None  # None = use group name
 
-# Each param: (col_name, ylabel, ytick_step, filename_prefix, ymin, ymax)
+# Each param: (col_name, ylabel, major_ytick_step, filename_prefix, ymin, ymax)
+# 纵轴次刻度间隔自动设为主刻度步长的一半。
 # ymin/ymax = None for auto-calculation
 # Colors correspond to BOX_GROUP_ORDER and stay consistent across all parameters.
-BOX_GROUP_COLORS = ["#E63946", "#3D7ED9", "#33C0B0", "#E599E8", "#E5BD59", "#8A5AE3"]
+BOX_GROUP_COLORS = ["#E63946", "#1956AA", "#1BC648", "#DB7DDF", "#DFD636", "#7A44DD"]
 BOX_PARAMS = [
-    ("Voc (V)",       "Voc (V)",        0.01, "Voc",     1.12,   1.182),
-    ("Jsc (mA/cm^2)", "Jsc (mA/cm²)",  0.2,  "Jsc",     24.5,  26),
-    ("Rs (ohm)",      "Rs (ohm)",       1,   "Rs",      18,    28),
-    ("FF (%)",        "FF (%)",         2,    "FF",      76,    86),
-    ("PCE (%)",       "PCE (%)",        0.5,  "PCE",     22,    26.5),
-    ("Rsh (ohm)",     "Rsh (ohm)",      20000,"Rsh",     0,     100000),
+    ("Voc (V)",       "Voc (V)",        0.1, "Voc",     0,   0.6),
+    ("Jsc (mA/cm^2)", "Jsc (mA/cm²)",  1,    "Jsc",     0,  21),
+    ("Rs (ohm)",      "Rs (ohm)",       30,   "Rs",      0,    300),
+    ("FF (%)",        "FF (%)",         5,   "FF",      0,    70),
+    ("PCE (%)",       "PCE (%)",        0.5,  "PCE",    0,    6.5),
+    ("Rsh (ohm)",     "Rsh (ohm)",      3000,"Rsh",    0,     30000),
 
 ]
 
 
 
 # ---- EQE curve plot config ----
-EQE_CHANNELS = [1,2,3,4,5,6]   # None = all channels; or [1,2,3,...]
-EQE_LABELS = {1:"target6.5+20DMSO", 2:"7.5", 3:"8.5",4:"5.5",5:"DMA6.5",6:"6.8:1+25DMSO"}       # {channel_no: legend_name}, e.g. {1: "Control", 2: "Target"}
+EQE_CHANNELS = None   # None = all channels; or [1,2,3,...]
+EQE_LABELS = {}           # Optional mapping: {channel_no: legend_name}
 EQE_COLORS = {}       # {channel_no: "#hex"}, e.g. {1: "#1f77b4"}
 EQE_LINE_WIDTH = 2.0
 EQE_LINE_STYLE = "-"
 EQE_LEGEND_FONTSIZE = JV_LEGEND_FONTSIZE
 EQE_LEGEND_NCOL = 1
 EQE_LEGEND_MAX = 18
-EQE_FIG_WIDTH, EQE_FIG_HEIGHT = 6.5, 5.5
+EQE_FIG_WIDTH, EQE_FIG_HEIGHT = SINGLE_FIG_WIDTH, SINGLE_FIG_HEIGHT
 
 # ============================================================
 # 通用工具
 # ============================================================
 
 def setup_fonts():
-    """配置 Times New Roman 字体。"""
+    """配置英文字体，并为中文字符提供系统字体回退。"""
     available = [f.name for f in fontManager.ttflist]
-    if "Times New Roman" in available:
-        rcParams["font.family"] = "serif"
-        rcParams["font.serif"] = ["Times New Roman"]
-        print("  [OK] Times New Roman 已应用")
+    english_font = "Arial" if "Arial" in available else "DejaVu Sans"
+    chinese_candidates = ["Songti SC", "STSong", "Heiti SC", "Arial Unicode MS"]
+    chinese_font = next((name for name in chinese_candidates if name in available), None)
+
+    rcParams["font.family"] = [english_font]
+    rcParams["font.sans-serif"] = [english_font]
+    rcParams["font.weight"] = "bold"
+    rcParams["axes.labelweight"] = "bold"
+    rcParams["axes.titleweight"] = "bold"
+    rcParams["mathtext.fontset"] = "custom"
+    rcParams["mathtext.rm"] = f"{english_font}:bold"
+    rcParams["mathtext.it"] = f"{english_font}:bold:italic"
+    rcParams["mathtext.bf"] = f"{english_font}:bold"
+    if chinese_font:
+        rcParams["font.family"] = [english_font, chinese_font]
+        print(f"  [OK] {english_font} 已应用，中文字体回退到 {chinese_font}")
     else:
-        rcParams["font.family"] = "serif"
-        rcParams["font.serif"] = ["DejaVu Serif", "serif"]
-        print("  [!] Times New Roman 未安装，回退到系统 serif 字体")
+        print(f"  [!] 未找到中文字体，当前使用 {english_font}")
     rcParams["axes.unicode_minus"] = True
+
+
+def apply_single_figure_layout(fig):
+    """固定单图坐标框位置和物理尺寸，避免标签长短改变框大小。"""
+    ax = fig.axes[0]
+    ax.set_position([0.21, 0.22, 0.76, 0.73])
+    ax.set_box_aspect(1 / FRAME_WIDTH_HEIGHT_RATIO)
 
 
 def save_figure(fig, path, dpi=300):
     """保存为高质量 JPG。"""
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    fig.savefig(path, bbox_inches="tight", facecolor="white",
+    if len(fig.axes) == 1:
+        apply_single_figure_layout(fig)
+    fig.savefig(path, bbox_inches="tight", pad_inches=0.04, facecolor="white",
                 dpi=dpi, format="jpeg", pil_kwargs={"quality": 95})
     plt.close(fig)
     print(f"  已保存: {path}")
 
 
-def apply_frame_style(ax, lw=1.5):
+def apply_frame_style(ax, lw=2):
     """全封闭黑色边框 + 内刻度。"""
     for spine in ax.spines.values():
         spine.set_linewidth(lw)
         spine.set_color("black")
         spine.set_visible(True)
-    ax.tick_params(direction="in", length=5, width=1.5, labelsize=15,
-                   top=True, right=True)
+    ax.set_box_aspect(1 / FRAME_WIDTH_HEIGHT_RATIO)
+    ax.tick_params(which="both", direction="in", top=False, right=False,
+                   bottom=True, left=True)
+    ax.tick_params(which="major", length=5, width=2, labelsize=15)
+    ax.tick_params(which="minor", length=3, width=1.2)
+    if isinstance(ax.yaxis.get_minor_locator(), ticker.NullLocator):
+        ax.yaxis.set_minor_locator(ticker.AutoMinorLocator(2))
+    ax.grid(True, axis="y", which="major", linestyle="--", alpha=0.3, linewidth=0.5)
+    ax.grid(False, axis="x", which="both")
+    # 英文统一为 Arial 加粗，中文沿用 setup_fonts 中配置的字体回退。
+    x_font_family = list(rcParams["font.family"])
+    for text in [*ax.get_xticklabels(), ax.xaxis.label, ax.xaxis.get_offset_text()]:
+        text.set_fontfamily(x_font_family)
+        text.set_fontsize(15)
+        text.set_fontweight("bold")
+    for text in [*ax.get_yticklabels(), ax.yaxis.label, ax.yaxis.get_offset_text()]:
+        text.set_fontfamily(x_font_family)
+        text.set_fontweight("bold")
 
 
 def gen_colors(n, color_file=None):
@@ -282,23 +315,23 @@ def run_jv_plot():
 
     ax.set_xlim(JV_XMIN, JV_XMAX)
     ax.set_ylim(JV_YMAX, JV_YMIN)
-    ax.set_xlabel("Voltage (V)", fontsize=18, fontweight="bold")
+    ax.set_xlabel("Voltage (V)", fontsize=15, fontweight="bold")
     ax.set_ylabel("[J (mA/cm2$)]", fontsize=18, fontweight="bold")
     ax.set_xticks(JV_XTICKS)
     ax.set_yticks(sorted(JV_YTICKS, reverse=True))
-    ax.legend(loc="lower left", frameon=False, ncol=1, borderpad=0.8,
+    ax.legend(loc="upper right", frameon=False, ncol=1, borderpad=0.8,
               prop={"size": JV_LEGEND_FONTSIZE, "weight": "bold"})
     ax.grid(True, linestyle="--", alpha=0.3, linewidth=0.5)
     plt.setp(ax.get_xticklabels(), fontweight="bold")
     plt.setp(ax.get_yticklabels(), fontweight="bold")
     apply_frame_style(ax)
+    ax.xaxis.set_minor_locator(ticker.AutoMinorLocator(2))
     plt.tight_layout()
 
     box_input_dir = os.path.dirname(BOX_INPUT)
     input_parent_dir = os.path.dirname(box_input_dir)
     out_dir = get_output_folder(input_parent_dir, os.path.join(FIGURE, "jv"))
-    ts = datetime.now().strftime("%Y%m%d_%H%M")
-    save_figure(fig, os.path.join(out_dir, f"jv_all_plot_{ts}.jpg"))
+    save_figure(fig, os.path.join(out_dir, "jv_all_plot.jpg"))
 
 
 # ============================================================
@@ -343,9 +376,13 @@ def plot_single_box(ax, df, col, ylabel, tick_step, group_colors,
             subset = df[df["Category"] == g][col].dropna()
         data_list.append(subset.values)
 
-    bp = ax.boxplot(data_list, patch_artist=True, widths=0.55, showfliers=True,
+    bp = ax.boxplot(data_list, patch_artist=True, widths=0.6325, showfliers=True,
+                    showmeans=True,
+                    meanprops={"marker": "s", "markersize": 4,
+                               "markerfacecolor": "none", "markeredgecolor": "black",
+                               "markeredgewidth": 1.0, "zorder": 4},
                     medianprops={"color": "black", "linewidth": 1.5},
-                    boxprops={"edgecolor": "black", "linewidth": 1.2},
+                    boxprops={"edgecolor": "black", "linewidth": 1.5},
                     whiskerprops={"color": "black", "linewidth": 1.2},
                     capprops={"color": "black", "linewidth": 1.2})
 
@@ -362,9 +399,9 @@ def plot_single_box(ax, df, col, ylabel, tick_step, group_colors,
 
     ax.set_xticks(positions)
     if xlabels and len(xlabels) == len(groups):
-        ax.set_xticklabels(xlabels, fontsize=18, fontweight="bold")
+        ax.set_xticklabels(xlabels, fontsize=15, fontweight="bold")
     else:
-        ax.set_xticklabels(groups, fontsize=18, fontweight="bold")
+        ax.set_xticklabels(groups, fontsize=15, fontweight="bold")
 
     ax.set_ylabel(ylabel, fontsize=18, fontweight="bold")
     if ymin is not None or ymax is not None:
@@ -372,10 +409,64 @@ def plot_single_box(ax, df, col, ylabel, tick_step, group_colors,
         ax.set_ylim(ymin if ymin is not None else cy_min,
                     ymax if ymax is not None else cy_max)
     ax.yaxis.set_major_locator(ticker.MultipleLocator(tick_step))
+    ax.yaxis.set_minor_locator(ticker.MultipleLocator(tick_step / 2))
     ax.grid(True, axis="y", linestyle="--", alpha=0.3, linewidth=0.5)
     ax.grid(False, axis="x")
     apply_frame_style(ax)
 
+
+
+def wrap_box_tick_labels(fig, pad=1.08):
+    """按实际字体和相邻刻度间距换行，保留完整标签内容。"""
+    width_limits = {}
+    for _ in range(3):
+        if len(fig.axes) == 1:
+            apply_single_figure_layout(fig)
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        for ax in fig.axes:
+            ticks = ax.get_xticks()
+            if len(ticks) < 2:
+                continue
+            centers = ax.transData.transform([(x, 0) for x in ticks])[:, 0]
+            available = float(np.min(np.diff(centers))) * 0.95
+            width_limits[ax] = available
+            wrapped_labels = []
+            for label in ax.get_xticklabels():
+                if not hasattr(label, "_box_full_label"):
+                    label._box_full_label = label.get_text()
+                font = label.get_fontproperties()
+
+                def fits(text):
+                    return renderer.get_text_width_height_descent(
+                        text, font, ismath=False)[0] <= width_limits[ax]
+
+                lines = []
+                for paragraph in label._box_full_label.split("\n"):
+                    line = ""
+                    for word in paragraph.split():
+                        candidate = f"{line} {word}" if line else word
+                        if fits(candidate):
+                            line = candidate
+                            continue
+                        if line:
+                            lines.append(line)
+                        line = ""
+                        # 连续长字符串也能换行，不截断或省略字符。
+                        for char in word:
+                            if line and not fits(line + char):
+                                lines.append(line)
+                                line = ""
+                            line += char
+                    lines.append(line)
+                wrapped_labels.append("\n".join(lines))
+                label.set_multialignment("center")
+            # 固定刻度标签，避免绘制时 formatter 恢复未换行文本。
+            ax.set_xticklabels(wrapped_labels)
+        if len(fig.axes) == 1:
+            apply_single_figure_layout(fig)
+        else:
+            fig.tight_layout(pad=pad)
 
 
 def get_output_folder(input_file, output_base):
@@ -404,15 +495,14 @@ def run_box_plot():
     box_input_dir = os.path.dirname(BOX_INPUT)
     input_parent_dir = os.path.dirname(box_input_dir)
     out_dir = get_output_folder(input_parent_dir, os.path.join(FIGURE, "box"))
-    ts = datetime.now().strftime("%Y%m%d_%H%M")
 
     # 6 张单图
     for col, ylabel, tick_step, prefix, ymin, ymax in BOX_PARAMS:
-        fig, ax = plt.subplots(figsize=(5.5, 4.5))
+        fig, ax = plt.subplots(figsize=(SINGLE_FIG_WIDTH, SINGLE_FIG_HEIGHT))
         plot_single_box(ax, df, col, ylabel, tick_step, group_colors, groups,
                         BOX_XLABELS, ymin, ymax)
-        plt.tight_layout()
-        save_figure(fig, os.path.join(out_dir, f"{prefix}_all_plot_{ts}.jpg"))
+        wrap_box_tick_labels(fig)
+        save_figure(fig, os.path.join(out_dir, f"{prefix}_all_plot.jpg"))
 
     # 1 张合并图
     fig, axes = plt.subplots(2, 3, figsize=(22, 12))
@@ -420,8 +510,8 @@ def run_box_plot():
     for idx, (col, ylabel, tick_step, prefix, ymin, ymax) in enumerate(BOX_PARAMS):
         plot_single_box(axes[idx], df, col, ylabel, tick_step, group_colors,
                         groups, BOX_XLABELS, ymin, ymax)
-    plt.tight_layout(pad=2)
-    save_figure(fig, os.path.join(out_dir, f"all_combined_{ts}.jpg"))
+    wrap_box_tick_labels(fig, pad=2)
+    save_figure(fig, os.path.join(out_dir, "all_combined.jpg"))
 
 
 # ============================================================
@@ -479,7 +569,7 @@ def run_eqe_plot():
         upper = 100 if max(all_eqe) <= 100 else np.ceil(max(all_eqe) / 10) * 10
         ax.set_ylim(0, upper)
 
-    ax.set_xlabel("Wavelength (nm)", fontsize=18, fontweight="bold")
+    ax.set_xlabel("Wavelength (nm)", fontsize=15, fontweight="bold")
     ax.set_ylabel("EQE (%)", fontsize=18, fontweight="bold")
 
     handles, labels = ax.get_legend_handles_labels()
@@ -487,8 +577,8 @@ def run_eqe_plot():
         handles = handles[:EQE_LEGEND_MAX]
         labels = labels[:EQE_LEGEND_MAX]
     if handles:
-        ax.legend(handles, labels, loc="lower left",
-                  bbox_to_anchor=(0.02, 0.02), bbox_transform=ax.transAxes,
+        ax.legend(handles, labels, loc="upper right",
+                  bbox_to_anchor=(0.98, 0.98), bbox_transform=ax.transAxes,
                   prop={"size": EQE_LEGEND_FONTSIZE, "weight": "bold"},
                   frameon=True, framealpha=0.72,
                   facecolor="white", edgecolor="none", ncol=EQE_LEGEND_NCOL,
@@ -499,12 +589,11 @@ def run_eqe_plot():
     plt.setp(ax.get_xticklabels(), fontweight="bold")
     plt.setp(ax.get_yticklabels(), fontweight="bold")
     apply_frame_style(ax)
+    ax.xaxis.set_minor_locator(ticker.AutoMinorLocator(2))
     plt.tight_layout()
 
-    out_dir = os.path.join(FIGURE, "eqe")
-    ts = datetime.now().strftime("%Y%m%d_%H%M")
-    ch_tag = "all" if EQE_CHANNELS is None else "_".join(str(c) for c in channels)
-    save_figure(fig, os.path.join(out_dir, f"eqe_ch{ch_tag}_{ts}.jpg"))
+    out_dir = get_output_folder(EQE_INPUT, os.path.join(FIGURE, "eqe"))
+    save_figure(fig, os.path.join(out_dir, "eqe_all_plot.jpg"))
 
 
 # ============================================================
@@ -528,4 +617,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
